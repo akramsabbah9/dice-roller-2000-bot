@@ -63,12 +63,12 @@ async function getMemberNickname(userId: UserGuid): Promise<string> {
 }
 
 function validateMessage(msg: string): boolean {
-  // const nonNumberExp: string = '(\\D+ )*'; // e.g. 'athletics', 'test + test + test'
+  const nonNumberExp: string = '([^0-9]+ )*'; // e.g. 'athletics ', 'test + test + test '
   const rollExp: string = '(([0-9]*[1-9][0-9]*d(100|20|10|8|6|4|3|2))|\\d+)'; // e.g. 200, 1d10
   const opExp: string = ' *[\\+\\-\\*] *'; // a math operator surrounded by one or more spaces
 
   // const pattern: RegExp = RegExp(`^${nonNumberExp}${diceExp}$`, 'i');
-  const pattern: RegExp = RegExp(`^${rollExp}(${opExp}${rollExp})*$`, 'i');
+  const pattern: RegExp = RegExp(`^${nonNumberExp}${rollExp}(${opExp}${rollExp})*$`, 'i');
   return pattern.test(msg);
 }
 
@@ -84,10 +84,10 @@ function evaluateDiceExpression(msg: string): [string, string] {
   for (let i: number = 0; i < terms.length; i++) {
     if (diceExp.test(terms[i])) {
       // split XdY into [X, Y]
-      const [amount, dieValue] = terms[0].split('d').map(Number);
+      const [amount, dieValue] = terms[i].split('d').map(Number);
       let result: string = '0';
       // for each die in the total amount, roll a new random number
-      for (let i: number = 0; i < amount; i++) {
+      for (let j: number = 0; j < amount; j++) {
         const rollValue = Math.floor(Math.random() * dieValue + (dieValue === 100 ? 0 : 1));
         diceResults.push(rollValue);
         result += '+' + rollValue;
@@ -103,13 +103,19 @@ function evaluateDiceExpression(msg: string): [string, string] {
 
 function parseDiceRoll(userId: UserGuid, nickname: string, msg: string): string {
   // return error message immediately if the msg is invalid.
-  if (!validateMessage(msg)) return "Incorrect dice roll format!  " + "`"+ msg + "`";
+  const errorMessage: string = "Incorrect dice roll format!  `"+ msg + "`\nFormat must be **/r [optional description with no numbers] dice expression**\nex: `/r athletics 1d20 + 7`";
+  if (!validateMessage(msg)) return errorMessage;
 
-  const [parsedRollExpression, diceResultsString] = evaluateDiceExpression(msg);
+  // split roll between description and roll expression
+  const splitRoll = msg.split(/(^[^0-9]+)/i); // e.g. ['', 'athletics', '1d4 + 1']
+  const rollExpression: string = splitRoll[splitRoll.length - 1];
+  const rollDescription: string = splitRoll.length === 1 ? 'dice' : `for ${splitRoll[1]}`
+
+  const [parsedRollExpression, diceResultsString] = evaluateDiceExpression(rollExpression);
 
   try {
     const finalResult: number = eval(parsedRollExpression)
-    return `[@${nickname}](root://user/${userId}) rolled dice:  ${diceResultsString}\nTotal Result:  ${"**" + finalResult + "**"}`;
+    return `[@${nickname}](root://user/${userId}) rolled ${rollDescription}:  ${diceResultsString}\nTotal Result:  ${"**" + finalResult + "**"}`;
   }
   catch (xcpt: unknown) {
     return `Dice Roller 2000 encountered an unexpected error when parsing input. Original input:  ${'`' + msg + '`'}`
