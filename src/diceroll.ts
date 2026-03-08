@@ -1,5 +1,3 @@
-// TODO: delete this example code if not needed
-
 // Use "@rootsdk/server-bot" to import the Root API types
 import {
   rootServer,
@@ -35,11 +33,11 @@ async function onMessage(evt: ChannelMessageCreatedEvent): Promise<void> {
   const user: string = await getMemberNickname(evt.userId);
 
   // parse message; if bad format return an error message. Otherwise handle the expression and return a value
-  const message = parseDiceRoll(user, incomingText);
-
-  const createMessageRequest: ChannelMessageCreateRequest = { channelId: evt.channelId, content: message, };
-
   try {
+    // parse incoming text and create output message
+    const message = parseDiceRoll(user, incomingText);
+    const createMessageRequest: ChannelMessageCreateRequest = { channelId: evt.channelId, content: message, };
+
     // Send the response to the community
     const cm: ChannelMessage = await rootServer.community.channelMessages.create(createMessageRequest);
   } catch (xcpt: unknown) {
@@ -78,5 +76,11 @@ function parseDiceRoll(user: string, msg: string): string {
   // return error message immediately if the msg is invalid.
   if (!validateMessage(msg)) return "Incorrect dice roll format!  " + "`"+ msg + "`";
 
-  return `${user} rolled dice:  ${'`' + msg + '`'}`;
+  try {
+    const finalResult: number = eval(msg)
+    return `${user} rolled dice:  ${'`' + msg + '`'}\nResult:  ${"`" + finalResult + "`"}`;
+  }
+  catch (xcpt: unknown) {
+    return `Dice Roller 2000 encountered an unexpected error when parsing input. Original input:  ${'`' + msg + '`'}`
+  }
 }
