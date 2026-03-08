@@ -85,13 +85,14 @@ function evaluateDiceExpression(msg: string): [string, string] {
     if (diceExp.test(terms[i])) {
       // split XdY into [X, Y]
       const [amount, dieValue] = terms[i].split('d').map(Number);
-      let result: string = '0';
+      let result: string = '(0';
       // for each die in the total amount, roll a new random number
       for (let j: number = 0; j < amount; j++) {
         const rollValue = Math.floor(Math.random() * dieValue + (dieValue === 100 ? 0 : 1));
         diceResults.push(rollValue);
         result += '+' + rollValue;
       }
+      result += ')'
       terms[i] = result;
     }
   }
@@ -112,7 +113,7 @@ function parseDiceRoll(userId: UserGuid, nickname: string, msg: string): string 
   const rollDescription: string = splitRoll.length === 1 ? 'dice' : `for ${splitRoll[1]}`
 
   const [parsedRollExpression, diceResultsString] = evaluateDiceExpression(rollExpression);
-
+  console.log(parsedRollExpression)
   try {
     const finalResult: number = eval(parsedRollExpression)
     return `[@${nickname}](root://user/${userId}) rolled ${rollDescription}:  ${diceResultsString}\nTotal Result:  ${"**" + finalResult + "**"}`;
