@@ -56,9 +56,7 @@ async function onMessage(evt: ChannelMessageCreatedEvent): Promise<void> {
 
 async function getMemberNickname(userId: UserGuid): Promise<string> {
   const request: CommunityMemberGetRequest = { userId: userId };
-
   const member: CommunityMember = await rootServer.community.communityMembers.get(request);
-
   return member.nickname;
 }
 
@@ -88,7 +86,7 @@ function evaluateDiceExpression(msg: string): [string, string] {
       let result: string = '(0';
       // for each die in the total amount, roll a new random number
       for (let j: number = 0; j < amount; j++) {
-        const rollValue = Math.floor(Math.random() * dieValue + (dieValue === 100 ? 0 : 1));
+        const rollValue: number = Math.floor(Math.random() * dieValue + (dieValue === 100 ? 0 : 1));
         diceResults.push(rollValue);
         result += '+' + rollValue;
       }
@@ -108,15 +106,16 @@ function parseDiceRoll(userId: UserGuid, nickname: string, msg: string): string 
   if (!validateMessage(msg)) return errorMessage;
 
   // split roll between description and roll expression
-  const splitRoll = msg.split(/(^[^0-9]+)/i); // e.g. ['', 'athletics', '1d4 + 1']
-  const rollExpression: string = splitRoll[splitRoll.length - 1];
-  const rollDescription: string = splitRoll.length === 1 ? 'dice' : `for ${splitRoll[1]}`
-
-  const [parsedRollExpression, diceResultsString] = evaluateDiceExpression(rollExpression);
-  console.log(parsedRollExpression)
   try {
+    const splitRoll = msg.split(/(^[^0-9]+)/i); // e.g. ['', 'athletics', '1d4 + 1']
+    const rollExpression: string = splitRoll[splitRoll.length - 1];
+    const rollDescription: string = splitRoll.length === 1 ? 'dice' : `for ${splitRoll[1].trim()}`
+
+    const [parsedRollExpression, diceResultsString] = evaluateDiceExpression(rollExpression);
+    // console.log(parsedRollExpression)
+
     const finalResult: number = eval(parsedRollExpression)
-    return `[@${nickname}](root://user/${userId}) rolled ${rollDescription}:  ${diceResultsString}\nTotal Result:  ${"**" + finalResult + "**"}`;
+    return `[@${nickname}](root://user/${userId}) rolled ${rollDescription}:  \`${rollExpression}\`\nDice Results:  ${diceResultsString}\nTotal Result:  **${finalResult}**`;
   }
   catch (xcpt: unknown) {
     return `Dice Roller 2000 encountered an unexpected error when parsing input. Original input:  ${'`' + msg + '`'}`
