@@ -8,7 +8,10 @@ import {
   ChannelMessageEvent,
   ChannelMessageCreatedEvent,
   ChannelMessageCreateRequest,
+  CommunityMember,
+  CommunityMemberGetRequest,
   RootApiException,
+  UserGuid,
 } from "@rootsdk/server-bot";
 
 // Initialize your Bot (set up your database, subscribe to community events, etc.)
@@ -29,9 +32,10 @@ async function onMessage(evt: ChannelMessageCreatedEvent): Promise<void> {
 
   // Retrieve the incoming message text without the "/r " prefix
   const incomingText: string = evt.messageContent?.substring(prefix.length).trim();
+  const user: string = await getMemberNickname(evt.userId);
 
   // parse message; if bad format return an error message. Otherwise handle the expression and return a value
-  const message = parseDiceRoll(incomingText)
+  const message = parseDiceRoll(user, incomingText);
 
   const createMessageRequest: ChannelMessageCreateRequest = { channelId: evt.channelId, content: message, };
 
@@ -52,6 +56,14 @@ async function onMessage(evt: ChannelMessageCreatedEvent): Promise<void> {
   }
 }
 
+async function getMemberNickname(userId: UserGuid): Promise<string> {
+  const request: CommunityMemberGetRequest = { userId: userId };
+
+  const member: CommunityMember = await rootServer.community.communityMembers.get(request);
+
+  return member.nickname;
+}
+
 function validateMessage(msg: string): boolean {
   // const nonNumberExp: string = '(\\D+ )*'; // e.g. 'athletics', 'test + test + test'
   const diceExp: string = '((\\d+d(100|20|10|8|6|4|3|2))|\\d+)'; // e.g. 200, 1d10
@@ -62,9 +74,9 @@ function validateMessage(msg: string): boolean {
   return pattern.test(msg);
 }
 
-function parseDiceRoll(msg: string): string {
+function parseDiceRoll(user: string, msg: string): string {
   // return error message immediately if the msg is invalid.
-  if (!validateMessage(msg)) return "Incorrect dice roll format! " + "`"+ msg + "`"
+  if (!validateMessage(msg)) return "Incorrect dice roll format!  " + "`"+ msg + "`";
 
-  return "Good work!"
+  return `${user} rolled dice:  ${'`' + msg + '`'}`;
 }
