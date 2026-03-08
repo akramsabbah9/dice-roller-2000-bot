@@ -64,20 +64,49 @@ async function getMemberNickname(userId: UserGuid): Promise<string> {
 
 function validateMessage(msg: string): boolean {
   // const nonNumberExp: string = '(\\D+ )*'; // e.g. 'athletics', 'test + test + test'
-  const diceExp: string = '((\\d+d(100|20|10|8|6|4|3|2))|\\d+)'; // e.g. 200, 1d10
+  const rollExp: string = '(([0-9]*[1-9][0-9]*d(100|20|10|8|6|4|3|2))|\\d+)'; // e.g. 200, 1d10
   const opExp: string = ' *[\\+\\-\\*] *'; // a math operator surrounded by one or more spaces
 
   // const pattern: RegExp = RegExp(`^${nonNumberExp}${diceExp}$`, 'i');
-  const pattern: RegExp = RegExp(`^${diceExp}(${opExp}${diceExp})*$`, 'i');
+  const pattern: RegExp = RegExp(`^${rollExp}(${opExp}${rollExp})*$`, 'i');
   return pattern.test(msg);
+}
+
+function evaluateDiceExpression(msg: string): string {
+  const opExp: string = ' *[\\+\\-\\*] *'; // a math operator surrounded by one or more spaces
+  const diceExp: RegExp = RegExp('[0-9]*[1-9][0-9]*d(100|20|10|8|6|4|3|2)', 'i'); // e.g. 1D6, 1d100
+  
+  // replace all XdY dice expressions in message with the corresponding expression random(1, Y+1) + random(1, Y+1) + ...
+  // except for d100 which will be random(0, 100) aka. 0 through 99
+  const terms = msg.split(RegExp(`(${opExp})`, 'i'));
+
+  for (let i: number = 0; i < terms.length; i++) {
+    if (diceExp.test(terms[i])) {
+      // split XdY into [X, Y]
+      const [amount, dieValue] = terms[0].split('d').map(Number);
+      let result: string = '0';
+      // for each die in the total amount, roll a new random number
+      for (let i: number = 0; i < amount; i++) {
+        const rollValue = Math.floor(Math.random() * dieValue + (dieValue === 100 ? 0 : 1));
+        // TODO save rollValue to return in dialogue later
+        result += '+' + rollValue;
+      }
+      terms[i] = result;
+    }
+  }
+
+  const newMsg: string = terms.join('');
+  return newMsg;
 }
 
 function parseDiceRoll(user: string, msg: string): string {
   // return error message immediately if the msg is invalid.
   if (!validateMessage(msg)) return "Incorrect dice roll format!  " + "`"+ msg + "`";
 
+  const parsedRollExpression = evaluateDiceExpression(msg);
+
   try {
-    const finalResult: number = eval(msg)
+    const finalResult: number = eval(parsedRollExpression)
     return `${user} rolled dice:  ${'`' + msg + '`'}\nResult:  ${"`" + finalResult + "`"}`;
   }
   catch (xcpt: unknown) {
