@@ -12,26 +12,36 @@ import {
 } from "@rootsdk/server-bot";
 
 // Initialize your Bot (set up your database, subscribe to community events, etc.)
-export function initializeExample(): void {
+export function rollDice(): void {
   // Example: subscribe to be notified when members post new messages to any channel your Bot can see
   rootServer.community.channelMessages.on(ChannelMessageEvent.ChannelMessageCreated, onMessage);
 }
 
-// Example: process channel messages that start with "/echo ", send back the incoming text
+// process channel messages that start with "/r ", roll dice and send back the result
 async function onMessage(evt: ChannelMessageCreatedEvent): Promise<void> {
   // Ignore Root System messages - they aren't of interest to the Bot, nor will they have any 'messageContent'
   if (evt.messageType === MessageType.System) return;
 
-  const prefix: string = "/echo ";
+  const prefix: string = "/r ";
 
-  // You receive all messages, only respond to ones that start with "/echo "
+  // You receive all messages, only respond to ones that start with "/r "
   if (!evt.messageContent?.startsWith(prefix)) return;
 
-  // Retrieve the incoming message text without the "/echo " prefix
+  // Retrieve the incoming message text without the "/r " prefix
   const incomingText: string = evt.messageContent?.substring(prefix.length).trim();
 
-  // Prepare the response - echo the incoming text to the same channel as the incoming message
-  const createMessageRequest: ChannelMessageCreateRequest = { channelId: evt.channelId, content: incomingText, };
+  // check formatting, set error flag if bad format.
+  var errFlag: boolean = false;
+  const diceExp: string = '((\\d+d(100|20|10|8|6|4|3|2))|\\d+)'; // e.g. 200, 1d10
+  const pattern: RegExp = RegExp(
+    `^${diceExp}$`, 'i'
+  );
+  if (!pattern.test(incomingText)) errFlag = true;
+
+  // Prepare the response - if error flag is tripped, return a message.
+  if (!errFlag) return; // TODO remove later
+
+  const createMessageRequest: ChannelMessageCreateRequest = { channelId: evt.channelId, content: "Incorrect dice roll format! " + "`"+ incomingText + "`", };
 
   try {
     // Send the response to the community
