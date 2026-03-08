@@ -30,18 +30,10 @@ async function onMessage(evt: ChannelMessageCreatedEvent): Promise<void> {
   // Retrieve the incoming message text without the "/r " prefix
   const incomingText: string = evt.messageContent?.substring(prefix.length).trim();
 
-  // check formatting, set error flag if bad format.
-  var errFlag: boolean = false;
-  const diceExp: string = '((\\d+d(100|20|10|8|6|4|3|2))|\\d+)'; // e.g. 200, 1d10
-  const pattern: RegExp = RegExp(
-    `^${diceExp}$`, 'i'
-  );
-  if (!pattern.test(incomingText)) errFlag = true;
+  // parse message; if bad format return an error message. Otherwise handle the expression and return a value
+  const message = parseDiceRoll(incomingText)
 
-  // Prepare the response - if error flag is tripped, return a message.
-  if (!errFlag) return; // TODO remove later
-
-  const createMessageRequest: ChannelMessageCreateRequest = { channelId: evt.channelId, content: "Incorrect dice roll format! " + "`"+ incomingText + "`", };
+  const createMessageRequest: ChannelMessageCreateRequest = { channelId: evt.channelId, content: message, };
 
   try {
     // Send the response to the community
@@ -58,4 +50,21 @@ async function onMessage(evt: ChannelMessageCreatedEvent): Promise<void> {
       console.error("Unknown error:", xcpt);
     }
   }
+}
+
+function validateMessage(msg: string): boolean {
+  // const nonNumberExp: string = '(\\D+ )*'; // e.g. 'athletics', 'test + test + test'
+  const diceExp: string = '((\\d+d(100|20|10|8|6|4|3|2))|\\d+)'; // e.g. 200, 1d10
+  const opExp: string = ' *[\\+\\-\\*] *'; // a math operator surrounded by one or more spaces
+
+  // const pattern: RegExp = RegExp(`^${nonNumberExp}${diceExp}$`, 'i');
+  const pattern: RegExp = RegExp(`^${diceExp}(${opExp}${diceExp})*$`, 'i');
+  return pattern.test(msg);
+}
+
+function parseDiceRoll(msg: string): string {
+  // return error message immediately if the msg is invalid.
+  if (!validateMessage(msg)) return "Incorrect dice roll format! " + "`"+ msg + "`"
+
+  return "Good work!"
 }
